@@ -1,8 +1,15 @@
+node_modules
+.next
+out
+.env
+.env.local
+.env.production
+.vercel
+*.log
+.DS_Store
 .venv/
 __pycache__/
 *.pyc
-.env
 secrets.toml
 assets/
 .streamlit/secrets.toml
-__pycache__/
