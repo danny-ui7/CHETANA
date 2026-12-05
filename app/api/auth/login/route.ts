@@ -1,0 +1,2 @@
+import {NextResponse} from "next/server";import {createOwnerSession} from "@/lib/auth";
+export async function POST(request:Request){const {password}=await request.json().catch(()=>({password:""}));const expected=process.env.CHETANA_ADMIN_PASSWORD;if(!expected||typeof password!=="string"||!password||password!==expected)return NextResponse.json({error:"Incorrect password."},{status:401});await createOwnerSession();return NextResponse.json({ok:true});}
