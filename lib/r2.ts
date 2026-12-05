@@ -1,0 +1,8 @@
+import { S3Client } from "@aws-sdk/client-s3";
+const required = ["R2_ACCOUNT_ID","R2_ACCESS_KEY_ID","R2_SECRET_ACCESS_KEY","R2_BUCKET_NAME"] as const;
+export function getBucket(){for(const key of required)if(!process.env[key])throw new Error(`Missing environment variable: ${key}`);return process.env.R2_BUCKET_NAME!;}
+export function getR2(){return new S3Client({region:"auto",endpoint:process.env.R2_S3_ENDPOINT||`https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,credentials:{accessKeyId:process.env.R2_ACCESS_KEY_ID!,secretAccessKey:process.env.R2_SECRET_ACCESS_KEY!}});}
+export const MAX_UPLOAD_BYTES=100*1024*1024;
+export const CATEGORIES=["ಪ್ರವೇಶ ಗೀತೆಗಳು (Entrance Hymns)","ದಯಾ ಬೇಡಿಕೆ (Lord have Mercy)","ಮಹೋನ್ನತ ಗೀತೆಗಳು (Glory Hymns)","ವಾಚನಾಂತರ ಗೀತೆಗಳು (Reading Hymns)","ಅಲ್ಲೇಲೂಯ (Alleluia)","ಅರ್ಪಣಾ ಗೀತೆಗಳು (Offering Hymns)","ಪರಿಶುದ್ಧರು (Holy holy)","ವಿಶ್ವಾಸ ಘೋಷಣೆ (Mystery of Faith)","ಕ್ಷಮಾ ಯಾಚನೆ (Lamb of God)","ಪರಮ ಪ್ರಸಾದ ಗೀತೆಗಳು (Communion Hymns)","ಪೂಜಾಂತ್ಯ ಗೀತೆಗಳು (Recessional Hymns)","Adoration","Mother Mary","Saints","Praise and Worship","Sunday Psalms","Christmas","Easter","Other Hymns","Holy Mass"];
+export function safeName(name:string){const clean=name.normalize("NFKC").replace(/[\\/\\0]/g,"").replace(/\.\./g,"").trim();if(!clean||clean.length>180)throw new Error("Invalid file name");return clean;}
+export function contentType(name:string){const ext=name.split(".").pop()?.toLowerCase();return ({mp3:"audio/mpeg",wav:"audio/wav",m4a:"audio/mp4",ppt:"application/vnd.ms-powerpoint",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation",txt:"text/plain; charset=utf-8"} as Record<string,string>)[ext||""]||"application/octet-stream";}
