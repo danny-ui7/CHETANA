@@ -1,0 +1,6 @@
+import {SignJWT,jwtVerify} from "jose";import {cookies} from "next/headers";
+const COOKIE="chetana_owner";
+function secret(){const value=process.env.CHETANA_SESSION_SECRET;if(!value||value.length<32)throw new Error("CHETANA_SESSION_SECRET must contain at least 32 characters");return new TextEncoder().encode(value);}
+export async function createOwnerSession(){const token=await new SignJWT({role:"owner"}).setProtectedHeader({alg:"HS256"}).setIssuedAt().setExpirationTime("7d").sign(secret());(await cookies()).set(COOKIE,token,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/",maxAge:604800});}
+export async function isOwner(){try{const token=(await cookies()).get(COOKIE)?.value;if(!token)return false;const {payload}=await jwtVerify(token,secret());return payload.role==="owner";}catch{return false;}}
+export async function clearOwnerSession(){(await cookies()).set(COOKIE,"",{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/",maxAge:0});}
