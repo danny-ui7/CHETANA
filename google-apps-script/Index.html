@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    :root{color-scheme:light;--navy:#15263d;--gold:#c69b45;--paper:#f6f4ef;--muted:#667085}
+    *{box-sizing:border-box}body{margin:0;background:var(--paper);font:15px Arial,sans-serif;color:#202938}
+    header{background:var(--navy);color:white;padding:28px 20px;text-align:center}
+    header h1{margin:0;font-size:30px;letter-spacing:2px}header p{margin:8px 0 0;color:#e5d7b8}
+    main{max-width:980px;margin:24px auto;padding:0 16px}.toolbar,.panel,.item{background:white;border:1px solid #e5e7eb;border-radius:14px;padding:16px;margin-bottom:14px}
+    .toolbar{display:flex;gap:10px;flex-wrap:wrap}.toolbar input{flex:1;min-width:190px}
+    input,select,button{font:inherit;padding:11px;border:1px solid #cbd5e1;border-radius:8px}
+    button{background:var(--navy);color:white;border:0;cursor:pointer}button.secondary{background:#e9edf2;color:var(--navy)}button.danger{background:#a83232}
+    .item{display:flex;gap:14px;align-items:center;justify-content:space-between}.item h3{margin:0 0 5px;font-size:16px;overflow-wrap:anywhere}.meta{color:var(--muted);font-size:13px}
+    .actions{display:flex;gap:8px;flex-wrap:wrap}.hidden{display:none!important}.gold{color:var(--gold)}.status{padding:10px 0;color:var(--muted)}
+    audio{width:100%;max-width:420px;margin-top:10px}.field{display:grid;gap:6px;margin:10px 0}.field input,.field select{width:100%}
+    @media(max-width:620px){.item{align-items:flex-start;flex-direction:column}.actions{width:100%}}
+  </style>
+</head>
+<body>
+<header><h1>CHETANA</h1><p>Kannada Catholic Church Media Library</p></header>
+<main>
+  <section class="toolbar">
+    <input id="search" placeholder="Search hymn or presentation name..." oninput="render()">
+    <select id="filter" onchange="render()"><option value="">All categories</option></select>
+    <button class="secondary" onclick="loadMedia()">Refresh</button>
+    <button onclick="showLogin()">Owner login</button>
+  </section>
+  <section id="ownerPanel" class="panel hidden">
+    <h2>Owner upload</h2>
+    <div class="field"><label>Choose audio or PowerPoint file (up to 10 MB)</label><input id="file" type="file" accept=".mp3,.wav,.m4a,.ppt,.pptx"></div>
+    <div class="field"><label>Category</label><select id="category"></select></div>
+    <button onclick="upload()">Upload to CHETANA</button>
+    <button class="secondary" onclick="logout()">Close owner panel</button>
+  </section>
+  <section id="loginPanel" class="panel hidden">
+    <h2>Owner login</h2>
+    <div class="field"><label>Owner password</label><input id="password" type="password" autocomplete="current-password"></div>
+    <button onclick="login()">Log in</button>
+  </section>
+  <div id="status" class="status">Loading CHETANA library...</div>
+  <section id="list"></section>
+</main>
+<script>
+const categories=['Entrance Hymns','Lord have mercy','Glory to God','Reading hymns','Alleluia','Offertory Hymns','Holy, Holy, Holy','Mystery of Faith','Lamb of God','Communion','Recessional Hymns','Adoration','Mother Mary','Saints','Praise and Worship','Sunday Psalms','Christmas','Easter','Other Hymns'];
+let media=[], ownerToken=sessionStorage.getItem('chetanaOwner')||'';
+function el(id){return document.getElementById(id)}
+function message(s){el('status').textContent=s}
+function init(){el('category').innerHTML=categories.map(x=>'<option>'+x+'</option>').join('');el('filter').innerHTML='<option value="">All categories</option>'+categories.map(x=>'<option>'+x+'</option>').join('');if(ownerToken)el('ownerPanel').classList.remove('hidden');loadMedia()}
+function loadMedia(){message('Loading library...');google.script.run.withSuccessHandler(data=>{media=data||[];message(media.length+' item(s) in the library');render()}).withFailureHandler(e=>message(e.message||String(e))).getMedia()}
+function render(){const q=el('search').value.toLowerCase(),f=el('filter').value;const rows=media.filter(x=>(!f||x.category===f)&&(x.name.toLowerCase().includes(q)||x.category.toLowerCase().includes(q)));el('list').innerHTML=rows.map(x=>{const audio=x.type==='audio';return '<article class="item"><div style="flex:1;min-width:0"><h3>'+escapeHtml(x.name)+'</h3><div class="meta">'+escapeHtml(x.category)+' · '+(x.size/1024/1024).toFixed(2)+' MB</div>'+(audio?'<audio controls preload="none" src="'+x.directUrl+'"></audio>':'')+'</div><div class="actions"><button class="secondary" onclick="openFile(\''+x.id+'\')">'+(audio?'Open':'View PPT')+'</button>'+(ownerToken?'<button class="danger" onclick="removeFile(\''+x.id+'\')">Delete</button>':'')+'</div></article>'}).join('');if(!rows.length)el('list').innerHTML='<div class="panel">No matching media found.</div>'}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function openFile(id){const x=media.find(a=>a.id===id);if(x)window.open(x.previewUrl,'_blank')}
+function showLogin(){el('loginPanel').classList.toggle('hidden')}
+function login(){message('Checking password...');google.script.run.withSuccessHandler(t=>{ownerToken=t;sessionStorage.setItem('chetanaOwner',t);el('loginPanel').classList.add('hidden');el('ownerPanel').classList.remove('hidden');message('Owner logged in');render()}).withFailureHandler(e=>message(e.message||String(e))).ownerLogin(el('password').value)}
+function logout(){ownerToken='';sessionStorage.removeItem('chetanaOwner');el('ownerPanel').classList.add('hidden');render();message('Visitor mode')}
+function upload(){const f=el('file').files[0];if(!f){message('Choose a file first.');return}if(f.size>10*1024*1024){message('File is larger than the 10 MB app limit.');return}message('Preparing upload...');const reader=new FileReader();reader.onload=()=>{const base64=reader.result.split(',')[1];message('Uploading... please keep this page open.');google.script.run.withSuccessHandler(()=>{el('file').value='';message('Upload complete.');loadMedia()}).withFailureHandler(e=>message(e.message||String(e))).uploadMedia({name:f.name,mimeType:f.type,base64:base64,category:el('category').value},ownerToken)};reader.onerror=()=>message('Could not read this file.');reader.readAsDataURL(f)}
+function removeFile(id){if(!confirm('Move this file to Google Drive trash?'))return;google.script.run.withSuccessHandler(()=>{message('File moved to trash.');loadMedia()}).withFailureHandler(e=>message(e.message||String(e))).deleteMedia(id,ownerToken)}
+init();
+</script>
+</body></html>
